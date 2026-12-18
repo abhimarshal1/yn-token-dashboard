@@ -1,36 +1,53 @@
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# yn-token-dashboard
 
-## Getting Started
+A small Next.js dApp that reads an ynETH liquid restaking token on the Holesky testnet, shows the connected wallet's balance, and lets the wallet deposit ETH into the token contract.
 
-First, run the development server:
+Live: https://yn-token-dashbaord.vercel.app (the deployment keeps the repository's former, misspelled name)
 
-```bash
-npm run dev
-# or
+## What it does
+
+- Connects a wallet through Web3Modal.
+- Reads the token's symbol, name, decimals and total supply, and the connected account's token balance.
+- Provides a Deposit ETH form that calls `depositETH` on the contract, waits for the receipt and refreshes the balance.
+
+The token address (`0xE328...bB7`) is in `blockchain/contracts/index.ts`. The ABI is `blockchain/contracts/ynETH/abi.json`. The only chain configured is Holesky.
+
+## How it works
+
+- `hooks/useTokenData.ts` batches the four token reads with wagmi `useReadContracts` and the user balance with `useReadContract`. Both are TanStack Query queries, and the balance query is `enabled` only once an account is connected. After a deposit, the balance query is invalidated so it refetches.
+- `hooks/useETHBalance.ts` reads the native balance used to check the deposit amount.
+- `providers/Web3Provider.tsx` exposes the account, chain id and connection state through context.
+- `blockchain/configs/wagmi.ts` builds the wagmi config with Web3Modal, cookie storage and SSR enabled.
+
+## Stack
+
+Next.js 14 (App Router), React 18, TypeScript, wagmi 2, viem 2, TanStack Query 5, Web3Modal 4, Tailwind CSS.
+
+## Setup
+
+Requires Node.js 18.17 or newer and Yarn, and a WalletConnect project ID.
+
+```
+yarn install
+echo "NEXT_PUBLIC_PROJECT_ID=<your WalletConnect project id>" > .env.local
 yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The app runs at http://localhost:3000. The config throws at startup if `NEXT_PUBLIC_PROJECT_ID` is not set. To deposit, use a wallet on Holesky with test ETH.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
+| Script | What it does |
+| --- | --- |
+| `yarn dev` | Start the development server |
+| `yarn build` / `yarn start` | Production build and server |
+| `yarn lint` | Run `next lint` |
 
-## Learn More
+## Status and limitations
 
-To learn more about Next.js, take a look at the following resources:
+This is a small assignment-style demo from 2024. There are no automated tests.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
+- Holesky is a testnet, and the contract address is fixed in source.
+- Deposit validation is minimal: an invalid or too-large amount sets an error message but the transaction is still submitted.
+- Deposit results are reported with browser alerts.
+- Token data is fetched once per mount with default query settings; there is no polling.
